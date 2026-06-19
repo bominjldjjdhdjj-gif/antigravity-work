@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OTT 구독 효율 분석기 | OTT Efficiency Analyzer</title>
+    <!-- Google Fonts: Outfit, Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar: 구독 등록 및 환경 설정 -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i data-lucide="tv" class="brand-icon"></i>
+                <h1>OTT Analyzer</h1>
+            </div>
+
+            <!-- OTT 등록 섹션 -->
+            <section class="card sidebar-section">
+                <h2><i data-lucide="plus-circle"></i> OTT 구독 추가</h2>
+                <div class="form-group">
+                    <label for="ott-preset">OTT 선택</label>
+                    <select id="ott-preset" onchange="handlePresetChange()">
+                        <option value="custom">직접 입력 (커스텀)</option>
+                        <option value="netflix" selected>Netflix (넷플릭스)</option>
+                        <option value="youtube">YouTube Premium (유튜브 프리미엄)</option>
+                        <option value="disney">Disney+ (디즈니 플러스)</option>
+                        <option value="wavve">Wavve (웨이브)</option>
+                        <option value="tving">Tving (티빙)</option>
+                        <option value="watcha">Watcha (왓챠)</option>
+                    </select>
+                </div>
+                
+                <div class="form-group" id="custom-ott-name-group" style="display: none;">
+                    <label for="ott-name">OTT 이름</label>
+                    <input type="text" id="ott-name" placeholder="OTT 이름을 입력하세요">
+                </div>
+
+                <div class="form-group">
+                    <label for="ott-fee">월 구독료 (원)</label>
+                    <input type="number" id="ott-fee" value="17000" min="0" step="100" placeholder="구독료를 입력하세요">
+                </div>
+
+                <div class="form-group">
+                    <label for="ott-date">구독 결제일 (매월)</label>
+                    <input type="number" id="ott-date" value="1" min="1" max="31" placeholder="결제일을 입력하세요">
+                </div>
+
+                <button id="btn-add-ott" class="btn btn-primary btn-block" onclick="addSubscription()">
+                    <i data-lucide="plus"></i> 구독 추가하기
+                </button>
+            </section>
+
+            <!-- 가성비 설정 섹션 -->
+            <section class="card sidebar-section">
+                <h2><i data-lucide="sliders"></i> 가성비 임계값 설정</h2>
+                <p class="section-desc">1시간 시청당 비용 기준으로 가성비를 평가합니다.</p>
+                
+                <div class="form-group">
+                    <div class="slider-header">
+                        <label for="threshold-good">진짜 잘 사용중 (이하)</label>
+                        <span id="val-good" class="badge bg-success">500원/h</span>
+                    </div>
+                    <input type="range" id="threshold-good" min="100" max="3000" step="100" value="500" oninput="updateThresholdLabels()">
+                </div>
+
+                <div class="form-group">
+                    <div class="slider-header">
+                        <label for="threshold-bad">가성비 없음 (이상)</label>
+                        <span id="val-bad" class="badge bg-danger">2,000원/h</span>
+                    </div>
+                    <input type="range" id="threshold-bad" min="500" max="8000" step="100" value="2000" oninput="updateThresholdLabels()">
+                </div>
+                <div class="threshold-info text-muted">
+                    <ul>
+                        <li><span class="dot dot-success"></span> <strong>잘 씀:</strong> 1시간 시청 시 <span id="info-good">500</span>원 이하</li>
+                        <li><span class="dot dot-warning"></span> <strong>보통:</strong> <span id="info-good-mid">500</span>원 ~ <span id="info-bad-mid">2,000</span>원</li>
+                        <li><span class="dot dot-danger"></span> <strong>가성비 없음:</strong> <span id="info-bad">2,000</span>원 이상 / 미시청시 해지 권유</li>
+                    </ul>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Main Content Area: 대시보드 및 시뮬레이션 -->
+        <main class="main-content">
+            <header class="main-header">
+                <div class="header-left">
+                    <span class="system-time"><i data-lucide="calendar"></i> 시뮬레이션 날짜: <strong id="current-sim-date">2026년 06월 19일</strong></span>
+                </div>
+                <div class="header-right">
+                    <button class="btn btn-icon btn-notification" onclick="toggleNotifications()" title="알림 히스토리">
+                        <i data-lucide="bell"></i>
+                        <span class="notification-badge" id="noti-badge">0</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- 총합 요약 카드 Grid -->
+            <div class="summary-grid">
+                <div class="summary-card">
+                    <div class="summary-icon bg-indigo-soft">
+                        <i data-lucide="credit-card" class="text-indigo"></i>
+                    </div>
+                    <div class="summary-details">
+                        <h3>총 월 구독료</h3>
+                        <p id="total-fee">0원</p>
+                    </div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-icon bg-cyan-soft">
+                        <i data-lucide="clock" class="text-cyan"></i>
+                    </div>
+                    <div class="summary-details">
+                        <h3>총 시청 시간</h3>
+                        <p id="total-watch-time">0시간</p>
+                    </div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-icon bg-emerald-soft">
+                        <i data-lucide="trending-up" class="text-emerald"></i>
+                    </div>
+                    <div class="summary-details">
+                        <h3>평균 가성비</h3>
+                        <p id="average-efficiency">0원 / h</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 시뮬레이터 제어부 -->
+            <section class="card simulator-card">
+                <div class="sim-header">
+                    <div>
+                        <h2><i data-lucide="smartphone"></i> 모바일 데이터 연동 및 시뮬레이션</h2>
+                        <p>핸드폰의 OTT 시청 앱 로그 연동 권한을 제어하고 월말 분석을 수행합니다.</p>
+                    </div>
+                    <div class="sync-permission">
+                        <span class="permission-label">휴대폰 연동 권한</span>
+                        <label class="switch">
+                            <input type="checkbox" id="sync-permission-toggle" onchange="handlePermissionChange()">
+                            <span class="slider round"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="sim-actions">
+                    <button id="btn-sync-time" class="btn btn-secondary" onclick="simulateSyncTime()" disabled>
+                        <i data-lucide="refresh-cw"></i> 시청 시간 동기화
+                    </button>
+                    <button id="btn-next-month" class="btn btn-accent" onclick="simulateBillingCycle()">
+                        <i data-lucide="chevron-right"></i> 한 달 경과 (결제일 도래 및 정산)
+                    </button>
+                </div>
+            </section>
+
+            <!-- 구독 중인 OTT 상세 대시보드 리스트 -->
+            <section class="ott-list-section">
+                <div class="section-title">
+                    <h2><i data-lucide="layout-grid"></i> 현재 구독 중인 OTT 목록</h2>
+                    <span class="count-badge" id="ott-count">0개 등록됨</span>
+                </div>
+
+                <!-- 비어있을 때 표시 -->
+                <div class="empty-state" id="empty-state-view">
+                    <i data-lucide="film" class="empty-icon"></i>
+                    <p class="empty-title">구독 중인 OTT가 없습니다.</p>
+                    <p class="empty-subtitle">왼쪽 패널에서 자주 쓰는 OTT를 선택하여 구독을 추가해보세요!</p>
+                </div>
+
+                <!-- OTT 카드 리스트 컨테이너 -->
+                <div class="ott-grid" id="ott-cards-container">
+                    <!-- Dynamic Cards Generated by JS -->
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 알림 히스토리 모달/슬라이드인 드로어 -->
+    <div class="notification-drawer" id="notification-drawer">
+        <div class="drawer-header">
+            <h3><i data-lucide="bell"></i> 알림 및 해지 권유 기록</h3>
+            <button class="btn-close" onclick="toggleNotifications()">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+        <div class="drawer-body" id="notification-list-container">
+            <!-- Dynamic Notifications Generated by JS -->
+            <div class="no-notifications">
+                <i data-lucide="inbox"></i>
+                <p>도출된 분석 알림이 아직 없습니다.</p>
+                <p class="desc">"한 달 경과 (결제일 도래 및 정산)" 버튼을 누르면 구독 효율을 분석하고 알림을 차례로 누적합니다.</p>
+            </div>
+        </div>
+    </div>
+    <div class="drawer-overlay" id="drawer-overlay" onclick="toggleNotifications()"></div>
+
+    <!-- JavaScript 파일 링크 -->
+    <script src="app.js"></script>
+</body>
+</html>
